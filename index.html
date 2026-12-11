@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ハンド試合記録</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ハンド試合記録">
+<meta name="theme-color" content="#141C2B">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#EEF1F5; --panel:#FFFFFF; --soft:#F1F4F8; --ink:#141C2B; --muted:#5B6678; --line:#D4DAE3;
+  --floor:#1E4F8F; --floor2:#2A62A8; --net:#FFFFFF; --post-r:#D8323A; --post-w:#FFFFFF; --gline:#FFFFFF;
+  --g:#159A53; --s:#E0393F; --m:#7D8797;
+  --accent:#141C2B; --accent-ink:#FFFFFF; --hi:#FFC21A;
+  --us:#0B6BCB; --them:#7C3AED; --gk:#7C3AED;
+  /* 通信がなくても同じ見た目になるように、端末の字体を使う */
+  --f:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+  color-scheme:dark;
+  --bg:#0E131B; --panel:#161E2A; --soft:#1D2735; --ink:#E6ECF3; --muted:#95A2B4; --line:#2A3646;
+  --floor:#153A69; --floor2:#1C4A84; --net:#E9EEF4; --post-r:#E04850; --post-w:#F2F2F2; --gline:#F2F2F2;
+  --g:#23A862; --s:#E5484D; --m:#8E99AA; --accent:#E6ECF3; --accent-ink:#0E131B;
+  --us:#2A85E8; --them:#9B6BFF; --gk:#9B6BFF;
+}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f);font-size:15px;font-weight:500;overflow:hidden;
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+svg text{font-family:var(--f)}
+[hidden]{display:none!important}
+
+.screen{height:100%;height:100dvh;display:flex;flex-direction:column;gap:8px;
+  padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.btn{min-height:48px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-weight:700;white-space:nowrap}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.warn{color:var(--s);border-color:var(--s)}
+.bar{display:flex;align-items:center;gap:10px;min-width:0}
+.sp{flex:1}
+.seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.seg button{min-height:44px;padding:0 16px;border:0;border-radius:10px;background:transparent;font-weight:700;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.chip{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:13px;font-weight:700;white-space:nowrap;display:inline-flex;align-items:center}
+.chip.wait{color:var(--ink);border-color:var(--hi);border-width:2px}
+.chip.bad{color:var(--s);border-color:var(--s);border-width:2px}
+
+/* ---------- はじめの画面 ---------- */
+.home{overflow:auto}
+.homeIn{width:min(760px,100%);margin:auto;display:flex;flex-direction:column;gap:14px;padding:12px 0}
+.home h1{margin:0;font-size:32px;font-weight:900;display:flex;align-items:center;gap:12px}
+.home h1 svg{width:44px;height:44px;flex:none}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.menu button{min-height:96px;border-radius:18px;border:1px solid var(--line);background:var(--panel);font-size:22px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px}
+.menu button small{font-size:13px;font-weight:700;color:var(--muted)}
+.menu button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.menu button.pri small{color:var(--accent-ink);opacity:.8}
+.note{margin:0;color:var(--muted);font-size:13px;line-height:1.7;word-break:auto-phrase}
+
+/* ---------- 記録の画面 ---------- */
+.score{display:flex;align-items:center;gap:8px;min-width:0;font-weight:700}
+.score .nm{max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.score b{font-size:30px;font-weight:900;line-height:1;background:var(--hi);color:#141C2B;padding:6px 12px;border-radius:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.attack{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.attack button{min-height:58px;border-radius:14px;border:3px solid var(--line);background:var(--panel);color:var(--muted);font-size:21px;font-weight:900}
+.attack button[aria-pressed="true"]{color:#fff}
+.attack button[data-a="us"][aria-pressed="true"]{background:var(--us);border-color:var(--us)}
+.attack button[data-a="them"][aria-pressed="true"]{background:var(--them);border-color:var(--them)}
+.gkBand{min-height:58px;border-radius:14px;background:var(--them);color:#fff;display:grid;place-items:center;font-size:21px;font-weight:900}
+.attack.gkOnly{grid-template-columns:1fr}
+.field .seg{align-self:flex-start;max-width:100%;flex-wrap:wrap}
+.rec{--side:var(--us)}
+.rec.them{--side:var(--them)}
+.boards{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.board{min-height:0;display:flex;flex-direction:column;gap:6px;background:var(--panel);border:3px solid var(--side);border-radius:18px;padding:8px}
+.step{display:flex;align-items:center;gap:8px;font-weight:900;font-size:17px;min-height:36px;white-space:nowrap}
+.step i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-size:15px;flex:none}
+.step.now i{background:var(--hi);color:#141C2B}
+.step em{font-style:normal;color:var(--muted);font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.wrap{flex:1;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
+.stage{position:relative;max-width:100%}
+.stage.court{width:min(100cqw,calc(100cqh * 620 / 430));aspect-ratio:620/430}
+.stage.goal{width:min(100cqw,calc(100cqh * 372 / 262));aspect-ratio:372/262}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%;border-radius:12px;touch-action:manipulation;display:block}
+.stage.off .mouth{opacity:.5}
+.pop{position:absolute;display:flex;gap:10px;padding:10px;border-radius:18px;background:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.4);border:1px solid var(--line);z-index:5}
+.pop button{width:124px;height:96px;border-radius:14px;border:0;color:#fff;font-size:28px;font-weight:900;white-space:nowrap;padding:0}
+.pop .pg{background:var(--g)}.pop .ps{background:var(--s)}
+.pop .px{width:48px;background:var(--soft);color:var(--muted);font-size:22px}
+.viewSw{display:flex;gap:2px;padding:2px;border-radius:10px;background:var(--soft);margin-left:auto}
+.viewSw button{min-height:36px;padding:0 10px;border:0;border-radius:8px;background:transparent;font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap}
+.viewSw button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.last{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:48px;line-height:46px;padding:0 14px}
+.last small{color:var(--muted);margin-right:8px}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+
+/* ---------- 結果の画面 ---------- */
+.title{min-width:0;font-weight:900;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.title small{color:var(--muted);font-size:13px;font-weight:700;margin-left:8px}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr) 1.5fr;gap:8px}
+.tiles div{border-radius:12px;padding:4px 12px 6px;background:var(--panel);border:1px solid var(--line);display:flex;align-items:baseline;justify-content:space-between;gap:6px;white-space:nowrap}
+.tiles small{font-size:13px;color:var(--muted);font-weight:700}
+.tiles b{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.15}
+.tiles .tg small{color:var(--g)}.tiles .ts small{color:var(--s)}
+.tiles .rate{border:3px solid var(--side)}
+.results{--side:var(--us)}
+.results.them{--side:var(--them)}
+.results .board{border-width:2px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:12px;color:var(--muted);font-weight:700}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.step .btn{min-height:36px;font-size:13px;margin-left:auto;padding:0 12px}
+
+/* ---------- これまでの試合 ---------- */
+.list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.item{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);flex:none}
+.item .d{color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+.item .o{font-weight:900;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .o small{display:block;color:var(--muted);font-size:12px;font-weight:700}
+.item b{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+
+/* ---------- 重ねて出す画面 ---------- */
+.ov{position:fixed;inset:0;background:rgba(8,12,20,.55);display:flex;align-items:flex-start;justify-content:center;z-index:20;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 16px}
+.sheet{margin:auto 0;background:var(--panel);border-radius:18px;width:min(560px,100%);padding:18px;display:flex;flex-direction:column;gap:12px;border:1px solid var(--line)}
+.sheet h2{margin:0;font-size:21px;font-weight:900}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:700}
+.field input{height:48px;width:100%;min-width:0;border-radius:10px;border:1px solid var(--line);background:var(--soft);padding:0 12px;font-size:17px;font-weight:700;color:var(--ink)}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.msg{margin:0;font-weight:700;font-size:14px;min-height:1.4em;word-break:auto-phrase}
+.toast{position:fixed;left:50%;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px);transform:translateX(-50%);background:var(--accent);color:var(--accent-ink);padding:12px 18px;border-radius:12px;font-weight:700;z-index:30;box-shadow:0 8px 24px rgba(0,0,0,.3);width:max-content;max-width:calc(100% - 32px);pointer-events:none}
+
+/* 縦向き・小さい画面では縦に並べてスクロール */
+@media (orientation:portrait),(max-width:820px){
+  body{overflow:auto}
+  .screen{height:auto;min-height:100dvh}
+  .screen.home{height:100dvh}
+  .boards{grid-template-columns:minmax(0,1fr);flex:none}
+  .board .wrap{flex:none;height:min(68vw,70vh)}
+  .bar,.filters{flex-wrap:wrap}
+  .tiles{grid-template-columns:repeat(2,1fr)}
+  .menu{grid-template-columns:1fr}
+}
+@media (max-width:480px){.pop button{width:96px;height:80px;font-size:22px}.step em{display:none}}
+@media (prefers-reduced-motion:reduce){.shake{animation:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ================= 共通 ================= */
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const dlw=day=>{const [y,m,d]=day.split('-').map(Number);return`${m}/${d}（${'日月火水木金土'[new Date(y,m-1,d).getDay()]}）`;};
+const pct=(a,b)=>b?Math.round(a/b*100):null;
+const pctS=(a,b)=>b?pct(a,b)+'%':'—';
+const RN={g:'得点',s:'セーブ',m:'枠外'};
+const ZN=['左上','中央上','右上','左中','中央','右中','左下','中央下','右下'];
+/* コートの位置の区分（左右は、打つ人から見た向き） */
+const PNX={LSL:'ロング・ステップシュート（左45°）',LSC:'ロング・ステップシュート（センター）',LSR:'ロング・ステップシュート（右45°）'};   /* スプレッドシートに書く名前 */
+const PN={LW:'左サイド',LB:'左45°',LSL:'ロング左45°',LSC:'ロングセンター',LSR:'ロング右45°',PV:'ポスト',RB:'右45°',RW:'右サイド',P7:'7m'};
+
+/* ================= 端末の中の保存 ================= */
+const KEY='hb-match-v1';
+const blank=()=>({set:{team:'',url:'',pass:''},matches:[],shots:[],pending:{},view:'front',seq:0});
+let DB=blank(),storageBroken=false;
+try{
+  const raw=localStorage.getItem(KEY);
+  if(raw){const o=JSON.parse(raw);DB=Object.assign(blank(),o);DB.set=Object.assign(blank().set,o.set||{});}
+}catch(e){
+  storageBroken=true;
+  /* 読めないデータは上書きせず、別の名前で残しておく */
+  try{localStorage.setItem(KEY+'-broken-'+Date.now(),localStorage.getItem(KEY));}catch(_){}
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(DB));return true;}
+  catch(e){toast('この端末に保存できません。空き容量を確認してください',5000);return false;}
+}
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+
+const M=id=>DB.matches.find(m=>m.id===id);
+const shotsOf=mid=>DB.shots.filter(s=>s.m===mid);
+const oppName=m=>m.opp||'相手';
+const teamName=m=>m.team||'自チーム';
+const score=list=>({us:list.filter(s=>s.a==='us'&&s.r==='g').length,them:list.filter(s=>s.a==='them'&&s.r==='g').length});
+const openMatch=()=>DB.matches.filter(m=>!m.ended).sort((a,b)=>b.used-a.used)[0];
+const byNew=(a,b)=>b.date.localeCompare(a.date)||b.created-a.created;
+
+/* ================= スプレッドシートへ送る ================= */
+/* pending: 'm:試合ID'／'s:記録ID' → {v:通し番号, del:消すとき true, tried:一度でも送ろうとしたら true}
+ * 送り先は同じIDを上書きするので、何度送っても重ならない */
+function mark(key,del){
+  const old=DB.pending[key];
+  DB.pending[key]={v:++DB.seq,del:!!del,tried:!!(old&&old.tried)};
+}
+let sending=false,sendErr='',retryTimer=null;
+const configured=()=>!!(DB.set.url&&DB.set.pass);
+function pendingCount(){const k=Object.keys(DB.pending),n=k.filter(x=>x[0]==='s').length;return n||k.length;}
+function buildOps(keys){
+  return keys.map(k=>{
+    const p=DB.pending[k],id=k.slice(2),isM=k[0]==='m';
+    if(p.del)return{op:isM?'delMatch':'delShot',id};
+    if(isM){const m=M(id);return m&&{op:'match',match:{id:m.id,date:m.date,team:teamName(m),opp:oppName(m),cup:m.cup,kind:m.kind==='practice'?'練習試合':'前半・後半',mode:m.mode==='gk'?'GKのみ':'自チームと相手'}};}
+    const s=DB.shots.find(x=>x.id===id);
+    return s&&{op:'shot',shot:{id:s.id,m:s.m,t:s.t,h:s.h===2?'後半':s.h===1?'前半':'なし',a:s.a==='us'?'自':'相手',
+      cx:s.cx,cy:s.cy,zone:PNX[s.z]||PN[s.z],gu:s.gu,gv:s.gv,course:courseOf(s),r:RN[s.r]}};
+  }).filter(Boolean);
+}
+async function post(url,body){
+  const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),45000);
+  try{
+    /* Content-Type を指定しない（text/plain）ことで、Apps Script がそのまま受け取れる */
+    const res=await fetch(url,{method:'POST',body:JSON.stringify(body),signal:ac.signal,redirect:'follow',cache:'no-store'});
+    let j;try{j=await res.json();}catch(e){throw new Error('送り先の返事が読めません。URLと「アクセスできるユーザー：全員」を確認してください');}
+    if(!j.ok)throw new Error(j.error==='pass'?'合言葉がちがいます':(j.error||'送り先でエラーが出ました'));
+    return j;
+  }catch(e){
+    if(e.name==='AbortError'||e instanceof TypeError)throw new Error('送り先につながりません。通信とURLを確認してください');
+    throw e;
+  }finally{clearTimeout(timer);}
+}
+async function flush(){
+  clearTimeout(retryTimer);
+  if(sending||!configured()||!Object.keys(DB.pending).length||navigator.onLine===false){updChip();return;}
+  sending=true;updChip();
+  try{
+    while(Object.keys(DB.pending).length){
+      /* 試合を先に送る */
+      const keys=Object.keys(DB.pending).sort((a,b)=>(a[0]==='m'?0:1)-(b[0]==='m'?0:1)).slice(0,100);
+      const sent=keys.map(k=>[k,DB.pending[k].v]);
+      keys.forEach(k=>DB.pending[k].tried=true);save();
+      await post(DB.set.url,{pass:DB.set.pass,ops:buildOps(keys)});
+      /* 送っている間に変わったものは残して、次にもう一度送る */
+      sent.forEach(([k,v])=>{if(DB.pending[k]&&DB.pending[k].v===v)delete DB.pending[k];});
+      save();sendErr='';
+    }
+  }catch(e){sendErr=e.message;retryTimer=setTimeout(flush,20000);}
+  sending=false;updChip();
+}
+function chipHTML(){return'<button class="chip" id="chip" hidden></button>';}
+function updChip(){
+  const c=$('#chip');if(!c)return;
+  const n=pendingCount(),has=DB.matches.length>0||n>0;
+  c.hidden=!has;
+  c.className='chip'+(sendErr&&n?' bad':n?' wait':'');
+  c.textContent=!n?(configured()?'送信済み':'端末に保存'):sending?`送信中… ${n}件`:`未送信 ${n}件`;
+  c.onclick=()=>{
+    if(!configured())toast('記録はこのiPadに保存しています。はじめの画面の「設定」で送り先を入れると送れます',4000);
+    else if(!n)toast('すべてスプレッドシートに送りました');
+    else if(navigator.onLine===false)toast('通信がありません。つながると自動で送ります',3000);
+    else{if(sendErr)toast(sendErr,5000);flush();}
+  };
+}
+window.addEventListener('online',flush);
+window.addEventListener('offline',updChip);
+
+/* ================= 画面の切り替え ================= */
+let cur={screen:'home'};
+function go(screen,opt){
+  closeModal();
+  cur=Object.assign({screen},opt||{});
+  render();window.scrollTo(0,0);
+}
+function render(){
+  ({home:renderHome,record:renderRecord,results:renderResults,history:renderHistory})[cur.screen]();
+  updChip();
+}
+
+const LOGO='<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="7" width="24" height="18" style="fill:none;stroke:var(--post-r);stroke-width:3"/><path d="M4 7h4M12 7h4M20 7h4M4 15v4M28 15v4" style="stroke:var(--post-w);stroke-width:3"/><circle cx="21" cy="12" r="3.2" style="fill:var(--g)"/></svg>';
+
+/* ---------- はじめ ---------- */
+let offlineReady=false;
+const scoreText=(m,list)=>{const sc=score(list);return m.mode==='gk'?`失点 ${sc.them}`:`${sc.us}－${sc.them}`;};
+const kindTag=m=>[m.kind==='practice'?'練習試合':'',m.mode==='gk'?'GKのみ':''].filter(Boolean).join('・');
+function renderHome(){
+  const o=openMatch();
+  $('#app').innerHTML=`<div class="screen home"><div class="homeIn">
+    <div class="bar"><h1>${LOGO}ハンド試合記録</h1><span class="sp"></span>${chipHTML()}</div>
+    <div class="menu">
+      <button class="pri" id="newBtn">新しい試合<small>前半・後半で記録</small></button>
+      <button id="prcBtn">練習試合<small>前後半なし・1回で終わる</small></button>
+      <button id="gkBtn">GKだけ記録<small>自分のGKの集計のみ（味方の攻撃は記録しない）</small></button>
+      <button id="contBtn"${o?'':' disabled'}>記録の続き<small>${o?`${dlw(o.date)} ${esc(oppName(o))}戦　${scoreText(o,shotsOf(o.id))}`:'途中の試合はありません'}</small></button>
+      <button id="histBtn"${DB.matches.length?'':' disabled'}>これまでの試合<small>${DB.matches.length}試合</small></button>
+      <button id="setBtn">設定<small>${configured()?'送り先：設定ずみ':'自チーム名・送り先'}</small></button>
+    </div>
+    <p class="note" id="offNote">${offlineReady?'✔ 通信がなくても開けて、記録できます。':''}</p>
+    ${storageBroken?'<p class="note" style="color:var(--s)">前の記録が読めませんでした。データは消さずに残してあります。</p>':''}
+  </div></div>`;
+  $('#newBtn').onclick=()=>newMatchDialog('normal','both');
+  $('#prcBtn').onclick=()=>newMatchDialog('practice','both');
+  $('#gkBtn').onclick=()=>newMatchDialog('normal','gk');
+  $('#contBtn').onclick=()=>openRecord(o.id);
+  $('#histBtn').onclick=()=>go('history');
+  $('#setBtn').onclick=settingsDialog;
+}
+function newMatchDialog(kind,mode){
+  modal(`<form class="sheet" id="nf" autocomplete="off">
+    <h2>新しい試合</h2>
+    <div class="field">試合の形<div class="seg" id="kSeg"><button type="button" data-k="normal">前半・後半</button><button type="button" data-k="practice">練習試合（前後半なし）</button></div></div>
+    <div class="field">記録する範囲<div class="seg" id="mSeg"><button type="button" data-m="both">自チームと相手</button><button type="button" data-m="gk">自分のGKだけ</button></div></div>
+    <label class="field">相手チーム名<input id="nOpp" maxlength="30" placeholder="例：○○高校"></label>
+    <label class="field">大会名（なくてもよい）<input id="nCup" maxlength="40" placeholder="例：練習試合"></label>
+    <label class="field">自チーム名<input id="nTeam" maxlength="30" value="${esc(DB.set.team)}"></label>
+    <label class="field">日付<input id="nDate" type="date" value="${iso(new Date())}" required></label>
+    <div class="acts"><button type="button" class="btn" data-close>やめる</button><button class="btn pri">記録を始める</button></div>
+  </form>`);
+  const paint=()=>{
+    $$('#kSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===kind));
+    $$('#mSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
+  };
+  $$('#kSeg button').forEach(b=>b.onclick=()=>{kind=b.dataset.k;paint();});
+  $$('#mSeg button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;paint();});
+  paint();
+  $('#nf').onsubmit=e=>{
+    e.preventDefault();
+    const team=$('#nTeam').value.trim();
+    DB.set.team=team;
+    const m={id:uid('m'),date:$('#nDate').value||iso(new Date()),team,opp:$('#nOpp').value.trim(),cup:$('#nCup').value.trim(),
+      kind,mode,half:1,side:mode==='gk'?'them':'us',ended:false,created:Date.now(),used:Date.now()};
+    DB.matches.push(m);mark('m:'+m.id);save();flush();openRecord(m.id);
+  };
+}
+function settingsDialog(){
+  modal(`<form class="sheet" id="sf" autocomplete="off">
+    <h2>設定</h2>
+    <label class="field">自チーム名<input id="sTeam" maxlength="30" value="${esc(DB.set.team)}"></label>
+    <label class="field">送り先URL（Apps Script の /exec で終わるURL）<input id="sUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(DB.set.url)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+    <label class="field">合言葉<input id="sPass" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(DB.set.pass)}"></label>
+    <p class="note">送り先がなくても、記録と結果は使えます。</p>
+    <p class="msg" id="sMsg" role="status"></p>
+    <div class="acts">
+      <button type="button" class="btn" id="sTest">つながるか確かめる</button>
+      <button type="button" class="btn" id="sAll"${DB.matches.length?'':' disabled'}>全部送り直す</button>
+      <span class="sp"></span>
+      <button type="button" class="btn" data-close>やめる</button><button class="btn pri">保存</button>
+    </div>
+  </form>`);
+  const read=()=>({team:$('#sTeam').value.trim(),url:$('#sUrl').value.trim(),pass:$('#sPass').value.trim()});
+  const say=(t,bad)=>{const e=$('#sMsg');if(e){e.textContent=t;e.style.color=bad?'var(--s)':'var(--g)';}};
+  const badUrl=u=>u&&!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u);
+  $('#sTest').onclick=async()=>{
+    const v=read();
+    if(!v.url||!v.pass)return say('送り先URLと合言葉を入れてください',true);
+    if(badUrl(v.url))return say('URLは https://script.google.com/ で始まり /exec で終わります',true);
+    say('確かめています…');
+    try{const j=await post(v.url,{pass:v.pass,ops:[]});say(`つながりました（${j.name||'スプレッドシート'}）。「保存」を押してください`);}
+    catch(e){say(e.message,true);}
+  };
+  $('#sAll').onclick=()=>{
+    DB.matches.forEach(m=>mark('m:'+m.id));DB.shots.forEach(s=>mark('s:'+s.id));save();
+    say(`${DB.shots.length}本を送り直します。「保存」を押してください`);
+  };
+  $('#sf').onsubmit=e=>{
+    e.preventDefault();
+    const v=read();
+    if(badUrl(v.url))return say('URLは https://script.google.com/ で始まり /exec で終わります',true);
+    DB.set=v;save();sendErr='';closeModal();render();flush();toast('保存しました');
+  };
+}
+
+/* ================= ゴールの絵（シュートコース記録から引き継ぎ） ================= */
+/* 内のり 3m×2m を 1cm=1単位で描く。x 50-350, y 60-260 */
+const GX=50,GY=60,GW=300,GH=200,PW=8;
+function frameSVG(){
+  /* ポストとクロスバーは 20cm ごとの赤白しま */
+  const bands=(x,y,w,h,horiz,len)=>{let o='';for(let i=0;i*20<len;i++){const l=Math.min(20,len-i*20),c=i%2?'var(--post-w)':'var(--post-r)';
+    o+=horiz?`<rect x="${x+i*20}" y="${y}" width="${l}" height="${h}" style="fill:${c}"/>`:`<rect x="${x}" y="${y+i*20}" width="${w}" height="${l}" style="fill:${c}"/>`;}return o;};
+  return bands(GX-PW,GY,PW,0,false,GH)+bands(GX+GW,GY,PW,0,false,GH)+bands(GX-PW,GY-PW,0,PW,true,GW+PW*2);
+}
+function netSVG(pid){
+  return`<defs><pattern id="${pid}" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 0L10 10M10 0L0 10" style="stroke:var(--net);stroke-width:.5;opacity:.28;fill:none"/></pattern></defs>`;
+}
+function baseSVG(pid,opt={}){
+  let s=netSVG(pid);
+  s+=`<rect x="0" y="0" width="400" height="300" style="fill:var(--floor)"/>`;
+  s+=`<rect x="0" y="${GY+GH}" width="400" height="${300-GY-GH}" style="fill:var(--floor2)"/>`;
+  s+=`<line x1="0" y1="${GY+GH}" x2="400" y2="${GY+GH}" style="stroke:var(--gline);stroke-width:2"/>`;
+  s+=`<rect class="mouth" x="${GX}" y="${GY}" width="${GW}" height="${GH}" style="fill:rgba(0,0,0,.18)"/>`;
+  s+=`<rect x="${GX}" y="${GY}" width="${GW}" height="${GH}" style="fill:url(#${pid})"/>`;
+  if(!opt.noGrid){s+=`<g style="stroke:var(--net);stroke-width:1;stroke-dasharray:4 4;opacity:.45">`;
+    for(let i=1;i<3;i++)s+=`<line x1="${GX+GW*i/3}" y1="${GY}" x2="${GX+GW*i/3}" y2="${GY+GH}"/><line x1="${GX}" y1="${GY+GH*i/3}" x2="${GX+GW}" y2="${GY+GH*i/3}"/>`;
+    s+='</g>';}
+  return s;
+}
+/* 打った点の印：得点＝緑の丸、セーブ＝赤に×、枠外＝灰 */
+function markSVG(r,x,y,rad=7){
+  if(r==='g')return`<circle cx="${x}" cy="${y}" r="${rad}" style="fill:var(--g);stroke:#fff;stroke-width:2"/>`;
+  if(r==='m')return`<g><circle cx="${x}" cy="${y}" r="${rad}" style="fill:var(--m);stroke:#fff;stroke-width:2"/><circle cx="${x}" cy="${y}" r="${rad*.35}" style="fill:#fff"/></g>`;
+  const k=rad*.45;
+  return`<g><circle cx="${x}" cy="${y}" r="${rad}" style="fill:var(--s);stroke:#fff;stroke-width:2"/><path d="M${x-k} ${y-k}L${x+k} ${y+k}M${x+k} ${y-k}L${x-k} ${y+k}" style="stroke:#fff;stroke-width:2.2"/></g>`;
+}
+
+/* ---------- ゴールの見え方（正面／左サイド／右サイド） ---------- */
+/* 正面の位置 (u,v)（u：左0〜右1、v：上0〜下1）を画面に写す射影変換。保存はいつも正面の位置 */
+const QUAD={left:[[84,56],[316,67.3],[316,212.7],[84,258]],right:[[84,67.3],[316,56],[316,258],[84,212.7]]};
+function quadM(q){
+  const[[x0,y0],[x1,y1],[x2,y2],[x3,y3]]=q;
+  const dx1=x1-x2,dx2=x3-x2,dx3=x0-x1+x2-x3,dy1=y1-y2,dy2=y3-y2,dy3=y0-y1+y2-y3;
+  const den=dx1*dy2-dx2*dy1,g=(dx3*dy2-dx2*dy3)/den,h=(dx1*dy3-dx3*dy1)/den;
+  return[x1-x0+g*x1,x3-x0+h*x3,x0,y1-y0+g*y1,y3-y0+h*y3,y0,g,h,1];
+}
+function inv3(m){
+  const[a,b,c,d,e,f,g,h,i]=m,A=e*i-f*h,B=f*g-d*i,C=d*h-e*g,det=a*A+b*B+c*C;
+  return[A/det,(c*h-b*i)/det,(b*f-c*e)/det,B/det,(a*i-c*g)/det,(c*d-a*f)/det,C/det,(b*g-a*h)/det,(a*e-b*d)/det];
+}
+const apply3=(m,x,y)=>{const w=m[6]*x+m[7]*y+m[8];return[(m[0]*x+m[1]*y+m[2])/w,(m[3]*x+m[4]*y+m[5])/w,w];};
+const VIEW={front:[GW,0,GX,0,GH,GY,0,0,1],left:quadM(QUAD.left),right:quadM(QUAD.right)};
+const VINV={front:inv3(VIEW.front),left:inv3(VIEW.left),right:inv3(VIEW.right)};
+const vw=()=>VIEW[DB.view]?DB.view:'front';
+function toScr(u,v){const p=apply3(VIEW[vw()],u,v);return p[2]>0?p:null;}
+function toFront(X,Y){const p=apply3(VINV[vw()],X,Y);return[p[0],p[1]];}
+function kAt(u){const a=toScr(u,0),b=toScr(u,1);return a&&b?(b[1]-a[1])/GH:1;}
+const clampV=(x,y)=>[Math.max(22,Math.min(378,x)),Math.max(34,Math.min(280,y))];
+const pts=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+function frameView(){
+  let s='';const col=i=>i%2?'var(--post-w)':'var(--post-r)';
+  [0,1].forEach(u=>{const dir=u?1:-1;
+    for(let i=0;i*20<GH;i++){const a=toScr(u,i*20/GH),b=toScr(u,Math.min(GH,(i+1)*20)/GH);if(!a||!b)continue;
+      const w=PW*kAt(u)*dir;s+=`<polygon points="${pts([a,b,[b[0]+w,b[1]],[a[0]+w,a[1]]])}" style="fill:${col(i)}"/>`;}});
+  for(let i=0;i<Math.ceil((GW+PW*2)/20);i++){const c1=-PW+i*20,c2=Math.min(GW+PW,c1+20),parts=[];
+    if(c1<0)parts.push(['L']);
+    if(c2>0&&c1<GW)parts.push(['M',Math.max(0,c1),Math.min(GW,c2)]);
+    if(c2>GW)parts.push(['R']);
+    parts.forEach(([k,a1,a2])=>{
+      if(k==='M'){const p1=toScr(a1/GW,0),p2=toScr(a2/GW,0);if(!p1||!p2)return;const h1=PW*kAt(a1/GW),h2=PW*kAt(a2/GW);
+        s+=`<polygon points="${pts([p1,p2,[p2[0],p2[1]-h2],[p1[0],p1[1]-h1]])}" style="fill:${col(i)}"/>`;}
+      else{const u=k==='L'?0:1,p=toScr(u,0);if(!p)return;const kk=kAt(u),w=PW*kk*(u?1:-1),h=PW*kk;
+        s+=`<polygon points="${pts([p,[p[0]+w,p[1]],[p[0]+w,p[1]-h],[p[0],p[1]-h]])}" style="fill:${col(i)}"/>`;}
+    });}
+  return s;
+}
+function goalViewSVG(){
+  const v=vw();
+  if(v==='front'){
+    let s=baseSVG('netMain');
+    ZN.forEach((z,i)=>s+=`<text x="${GX+(i%3)*GW/3+8}" y="${GY+Math.floor(i/3)*GH/3+18}" style="fill:#fff;font-size:12px;opacity:.5">${z}</text>`);
+    return s+frameSVG()+`<text x="200" y="45" text-anchor="middle" style="fill:#fff;font-size:12px;font-weight:700;opacity:.6;letter-spacing:2px">枠の外をタップ ＝ 枠外</text>`;
+  }
+  const c=[toScr(0,0),toScr(1,0),toScr(1,1),toScr(0,1)];
+  const lineY=x=>c[3][1]+(c[2][1]-c[3][1])*(x-c[3][0])/(c[2][0]-c[3][0]);
+  let s=netSVG('netMain');
+  s+=`<rect x="0" y="0" width="400" height="300" style="fill:var(--floor)"/>`;
+  s+=`<polygon points="0,${lineY(0).toFixed(1)} 400,${lineY(400).toFixed(1)} 400,300 0,300" style="fill:var(--floor2)"/>`;
+  s+=`<line x1="0" y1="${lineY(0).toFixed(1)}" x2="400" y2="${lineY(400).toFixed(1)}" style="stroke:var(--gline);stroke-width:2"/>`;
+  s+=`<polygon class="mouth" points="${pts(c)}" style="fill:rgba(0,0,0,.18)"/><polygon points="${pts(c)}" style="fill:url(#netMain)"/>`;
+  s+=`<g style="stroke:var(--net);stroke-width:1;stroke-dasharray:4 4;opacity:.45;fill:none">`;
+  for(let i=1;i<3;i++){const a=toScr(i/3,0),b=toScr(i/3,1),e=toScr(0,i/3),f=toScr(1,i/3);
+    s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/><line x1="${e[0]}" y1="${e[1]}" x2="${f[0]}" y2="${f[1]}"/>`;}
+  s+='</g>';
+  ZN.forEach((z,i)=>{const u=(i%3)/3+.025,p=toScr(u,Math.floor(i/3)/3+.09);if(!p)return;
+    s+=`<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" style="fill:#fff;font-size:${(12*Math.min(1.05,kAt(u))).toFixed(1)}px;opacity:.5">${z}</text>`;});
+  s+=frameView();
+  const fx=v==='left'?c[1][0]:c[0][0];
+  s+=`<text x="${fx}" y="42" text-anchor="middle" style="fill:#fff;font-size:15px;font-weight:700;opacity:.92">${v==='left'?'左サイドから':'右サイドから'}</text>`;
+  return s+`<text x="${fx}" y="55" text-anchor="middle" style="fill:#fff;font-size:10px;font-weight:700;opacity:.6">枠の外をタップ ＝ 枠外</text>`;
+}
+
+/* ================= コートの絵（ハーフコート） ================= */
+/* 横20m×奥行き13m を 1m=30 で描く。上がゴール。左右は打つ人から見た向き。
+ * 保存する位置は割合：cx＝左0〜右1、cy＝ゴールライン0〜13m先1 */
+const CW=20,CD=13,CM=30,CX0=10,CY0=30;
+const px=x=>CX0+x*CM,py=y=>CY0+y*CM;
+const R7=0.8;   /* 7mの印をタップしたと見なす半径（m） */
+function posOf(x,y){
+  if(Math.hypot(x-10,y-7)<=R7)return'P7';
+  const dx=x-10,ax=Math.abs(dx);
+  /* 9mラインの外はロング・ステップシュート（9mラインはゴールエリアの両端から9m）。
+   * 左右45°とセンターのさかい目（横7mと13m）を、そのまま外へのばして3つに分ける */
+  if(Math.hypot(Math.max(ax-1.5,0),y)>=9)return ax<=3?'LSC':dx<0?'LSL':'LSR';
+  if(ax>3&&Math.atan2(y,ax)<Math.PI/6)return dx<0?'LW':'RW';
+  if(ax<=3)return'PV';
+  return dx<0?'LB':'RB';
+}
+function courtBaseSVG(){
+  const arc=(r,from)=>`M${px(from[0])} ${py(from[1])}A${r*CM} ${r*CM} 0 0 0 ${px(8.5)} ${py(r)}L${px(11.5)} ${py(r)}A${r*CM} ${r*CM} 0 0 0 ${px(20-from[0])} ${py(from[1])}`;
+  const side9=Math.sqrt(81-8.5*8.5);
+  let s=`<rect x="0" y="0" width="620" height="430" style="fill:var(--floor)"/>`;
+  s+=`<path d="${arc(6,[2.5,0])}Z" style="fill:var(--floor2)"/>`;
+  /* ゴール（コートの外側） */
+  s+=`<rect x="${px(8.5)}" y="${py(0)-20}" width="${3*CM}" height="20" style="fill:rgba(255,255,255,.18);stroke:var(--post-r);stroke-width:4"/>`;
+  s+=`<g style="fill:none;stroke:var(--gline);stroke-width:3">`;
+  s+=`<path d="M${px(0)} ${py(CD)}L${px(0)} ${py(0)}L${px(CW)} ${py(0)}L${px(CW)} ${py(CD)}"/>`;
+  s+=`<path d="${arc(6,[2.5,0])}"/>`;
+  s+=`<path d="${arc(9,[0,side9])}" style="stroke-dasharray:14 10"/>`;
+  s+=`<line x1="${px(9.5)}" y1="${py(7)}" x2="${px(10.5)}" y2="${py(7)}" style="stroke-width:5"/>`;
+  s+=`<line x1="${px(9.85)}" y1="${py(4)}" x2="${px(10.15)}" y2="${py(4)}"/>`;
+  s+='</g>';
+  /* 位置の区分のさかい目（うすい線） */
+  const y3=Math.sqrt(36-1.5*1.5),y9=Math.sqrt(81-1.5*1.5);
+  s+=`<g style="stroke:#fff;stroke-width:1.5;stroke-dasharray:3 6;opacity:.45">`;
+  s+=`<line x1="${px(1.1)}" y1="${py(5.13)}" x2="${px(3.72)}" y2="${py(3.63)}"/><line x1="${px(18.9)}" y1="${py(5.13)}" x2="${px(16.28)}" y2="${py(3.63)}"/>`;
+  s+=`<line x1="${px(7)}" y1="${py(y3)}" x2="${px(7)}" y2="${py(CD)}"/><line x1="${px(13)}" y1="${py(y3)}" x2="${px(13)}" y2="${py(CD)}"/>`;
+  s+='</g>';
+  s+=`<g style="fill:#fff;font-size:15px;font-weight:700;opacity:.55" text-anchor="middle">`;
+  s+=`<text x="${px(8)}" y="${py(5.2)}">6m</text><text x="${px(7.9)}" y="${py(9.75)}">9m</text></g>`;
+  return s;
+}
+function courtRecordSVG(sel,dots){
+  let s=courtBaseSVG();
+  const lab=(x,y,t)=>`<text x="${px(x)}" y="${py(y)}" text-anchor="middle" style="fill:#fff;font-size:22px;font-weight:900;opacity:.75">${t}</text>`;
+  s+=lab(1.9,1.8,'左サイド')+lab(18.1,1.8,'右サイド')+lab(4.3,6.9,'左45°')+lab(15.7,6.9,'右45°')+lab(10,8.7,'ポスト');
+  [[3.5,'左45°'],[10,'センター'],[16.5,'右45°']].forEach(([x,t])=>{
+    s+=`<g text-anchor="middle" style="fill:#fff;font-weight:900;opacity:.75"><text x="${px(x)}" y="${py(11)}" style="font-size:16px">ロング・ステップ</text><text x="${px(x)}" y="${py(12)}" style="font-size:21px">${t}</text></g>`;});
+  /* この試合で、いまの攻撃側が打った位置 */
+  dots.forEach(d=>s+=`<g style="opacity:.6">${markSVG(d.r,px(d.cx*CW),py(d.cy*CD),6)}</g>`);
+  s+=`<circle cx="${px(10)}" cy="${py(7)}" r="${R7*CM}" style="fill:var(--hi);fill-opacity:${sel&&sel.z==='P7'?1:.18};stroke:var(--hi);stroke-width:3"/>`;
+  s+=`<text x="${px(10)}" y="${py(7)-6}" text-anchor="middle" style="fill:${sel&&sel.z==='P7'?'#141C2B':'#fff'};font-size:17px;font-weight:900">7m</text>`;
+  if(sel&&sel.z!=='P7'){
+    const x=px(sel.cx*CW),y=py(sel.cy*CD);
+    s+=`<circle cx="${x}" cy="${y}" r="20" style="fill:none;stroke:var(--hi);stroke-width:6"/><circle cx="${x}" cy="${y}" r="6" style="fill:var(--hi)"/>`;
+  }
+  return s;
+}
+function svgPoint(svg,e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse());}
+
+/* ================= 記録の画面 ================= */
+let sel=null;      /* コートで選んだ位置 {cx,cy,z} */
+let pop=null;      /* ゴールの枠内でタップした位置 {gu,gv} */
+function openRecord(id){
+  const m=M(id);if(!m)return go('home');
+  /* 今日の試合は「記録の続き」に戻す。前の試合を直すときは、終わったままにする */
+  if(m.date===iso(new Date()))m.ended=false;
+  if(m.mode==='gk')m.side='them';
+  m.used=Date.now();save();
+  sel=null;pop=null;go('record',{id});
+}
+function courseOf(s){
+  if(s.r!=='m')return ZN[Math.min(2,Math.floor(s.gv*3))*3+Math.min(2,Math.floor(s.gu*3))];
+  const h=s.gu<0?'左':s.gu>1?'右':'',v=s.gv<0?'上':s.gv>1?'下':'';
+  return`枠外(${(h+v)||'枠ぎわ'})`;
+}
+const shotText=s=>`${PN[s.z]} → ${courseOf(s)}${s.r==='m'?'':' → '+RN[s.r]}`;
+function renderRecord(){
+  const m=M(cur.id),gk=m.mode==='gk',prac=m.kind==='practice';
+  $('#app').innerHTML=`<div class="screen rec${m.side==='them'?' them':''}">
+    <div class="bar">
+      <button class="btn" id="homeBtn" aria-label="はじめの画面へ">‹ はじめ</button>
+      <div class="score">${gk?`<span class="nm">${esc(oppName(m))}の攻撃</span><b id="sc"></b>`:`<span class="nm">${esc(teamName(m))}</span><b id="sc"></b><span class="nm">${esc(oppName(m))}</span>`}</div>
+      <span class="sp"></span>
+      ${prac?'<span class="chip">練習試合</span>':`<div class="seg" role="group" aria-label="前半・後半">
+        <button data-h="1" aria-pressed="${m.half===1}">前半</button><button data-h="2" aria-pressed="${m.half===2}">後半</button>
+      </div>`}
+      ${chipHTML()}
+    </div>
+    ${gk?'<div class="attack gkOnly"><div class="gkBand">相手の攻撃（自分のキーパー）だけを記録</div></div>':`<div class="attack" role="group" aria-label="どちらの攻撃か">
+      <button data-a="us" aria-pressed="${m.side==='us'}">自チームの攻撃</button>
+      <button data-a="them" aria-pressed="${m.side==='them'}">相手の攻撃（キーパー）</button>
+    </div>`}
+    <div class="boards">
+      <section class="board" id="courtBoard">
+        <div class="step" id="step1"><i>1</i>打った位置<em id="posName"></em></div>
+        <div class="wrap"><div class="stage court"><svg id="court" viewBox="0 0 620 430" role="img" aria-label="ハーフコート。打った位置をタップ"></svg></div></div>
+      </section>
+      <section class="board">
+        <div class="step" id="step2"><i>2</i>飛んだ場所
+          <div class="viewSw" role="group" aria-label="ゴールの見え方"><button data-v="front">正面</button><button data-v="left">左サイド</button><button data-v="right">右サイド</button></div></div>
+        <div class="wrap"><div class="stage goal" id="goalStage"><svg id="goal" viewBox="14 26 372 262" role="img" aria-label="ゴール。シュートが飛んだ場所をタップ"></svg><div id="popRoot"></div></div></div>
+      </section>
+    </div>
+    <div class="bar">
+      <button class="btn" id="undoBtn">1つ戻す</button>
+      <div class="last" id="last" role="status"></div>
+      <button class="btn" id="resBtn">結果を見る</button>
+      <button class="btn pri" id="endBtn">試合を終わる</button>
+    </div>
+  </div>`;
+  $('#homeBtn').onclick=()=>go('home');
+  $$('[data-h]').forEach(b=>b.onclick=()=>{m.half=+b.dataset.h;save();sel=null;pop=null;renderRecord();updChip();toast(`${b.textContent}の記録にしました`);});
+  $$('[data-a]').forEach(b=>b.onclick=()=>{if(m.side===b.dataset.a)return;m.side=b.dataset.a;save();sel=null;pop=null;renderRecord();updChip();});
+  $$('.viewSw button').forEach(b=>b.onclick=()=>{DB.view=b.dataset.v;save();pop=null;paintRecord();});
+  $('#undoBtn').onclick=undo;
+  $('#resBtn').onclick=()=>go('results',{id:m.id,back:'record'});
+  $('#endBtn').onclick=()=>confirmBox('試合を終わりますか？','結果を表示します。あとから「これまでの試合」で記録を直すこともできます。','試合を終わる',()=>{
+    m.ended=true;save();flush();go('results',{id:m.id});});
+  $('#court').addEventListener('click',e=>{
+    const p=svgPoint($('#court'),e);
+    let x=(p.x-CX0)/CM,y=(p.y-CY0)/CM;
+    x=Math.max(0,Math.min(CW,x));y=Math.max(0,Math.min(CD,y));
+    const z=posOf(x,y);
+    if(z==='P7'){x=10;y=7;}
+    sel={cx:+(x/CW).toFixed(3),cy:+(y/CD).toFixed(3),z};pop=null;paintRecord();
+  });
+  $('#goal').addEventListener('click',e=>{
+    if(!sel){
+      toast('先に、左のコートで打った位置をタップしてください');
+      const b=$('#courtBoard');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');return;
+    }
+    const p=svgPoint($('#goal'),e),[u,v]=toFront(p.x,p.y);
+    if(u>=0&&u<=1&&v>=0&&v<=1){pop={gu:+u.toFixed(3),gv:+v.toFixed(3)};paintRecord();return;}
+    /* 枠の外（ポスト・バーを含む）：そのまま「枠外」で記録 */
+    const[ox,oy]=clampV(GX+u*GW,GY+v*GH),[tx,ty]=clampV(p.x,p.y);
+    pop=null;record('m',+((ox-GX)/GW).toFixed(3),+((oy-GY)/GH).toFixed(3));flashOut(tx,ty);
+  });
+  paintRecord();
+}
+/* 画面全体は作り直さず、絵と数字だけを描き直す */
+function paintRecord(){
+  const m=M(cur.id),all=shotsOf(m.id),sc=score(all),side=all.filter(s=>s.a===m.side);
+  $('#sc').textContent=m.mode==='gk'?`失点 ${sc.them}`:`${sc.us} － ${sc.them}`;
+  $('#court').innerHTML=courtRecordSVG(sel,side.slice(-30));
+  $('#posName').textContent=sel?`：${PN[sel.z]}`:'：コートをタップ（7mは印をタップ）';
+  $('#step1').classList.toggle('now',!sel);$('#step2').classList.toggle('now',!!sel);
+  let g=goalViewSVG();
+  const shown=side.slice(-30);
+  shown.forEach((d,i)=>{const p=toScr(d.gu,d.gv);if(!p)return;const[x,y]=clampV(p[0],p[1]);
+    g+=`<g style="opacity:${(.35+.65*(i+1)/shown.length).toFixed(2)}">${markSVG(d.r,x,y)}</g>`;});
+  if(pop){const p=toScr(pop.gu,pop.gv);if(p)g+=`<circle cx="${p[0]}" cy="${p[1]}" r="12" style="fill:none;stroke:var(--hi);stroke-width:4"/><circle cx="${p[0]}" cy="${p[1]}" r="3" style="fill:var(--hi)"/>`;}
+  $('#goal').innerHTML=g;
+  $('#goalStage').classList.toggle('off',!sel);
+  $$('.viewSw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===vw()));
+  const last=all[all.length-1];
+  $('#last').innerHTML=last?`<small>直前：${last.h===2?'後半・':last.h===1&&M(cur.id).kind!=='practice'?'前半・':''}${last.a==='us'?'自チーム':'相手'}</small>${esc(shotText(last))}`:'<small>まだ記録がありません</small>';
+  $('#undoBtn').disabled=!last;
+  paintPop();
+}
+/* タップした場所のすぐそばに「得点」「セーブ」を出す */
+function paintPop(){
+  const r=$('#popRoot');if(!pop){r.innerHTML='';return;}
+  r.innerHTML=`<div class="pop"><button class="pg" data-r="g">得点</button><button class="ps" data-r="s">セーブ</button><button class="px" data-r="x" aria-label="取り消す">×</button></div>`;
+  const box=r.firstChild,st=$('#goalStage'),W=st.clientWidth,H=st.clientHeight,w=box.offsetWidth,h=box.offsetHeight;
+  const p=toScr(pop.gu,pop.gv)||[200,160],x=(p[0]-14)/372*W,y=(p[1]-26)/262*H;
+  const left=Math.max(0,Math.min(W-w,x-w/2));
+  const top=y-h-24>=-40?y-h-24:y+24;
+  box.style.left=left+'px';box.style.top=top+'px';
+  box.querySelectorAll('button').forEach(b=>b.onclick=e=>{
+    e.stopPropagation();
+    if(b.dataset.r==='x'){pop=null;paintRecord();return;}
+    record(b.dataset.r,pop.gu,pop.gv);
+  });
+}
+function record(r,gu,gv){
+  if(!sel)return;
+  const m=M(cur.id);
+  const s={id:uid('s'),m:m.id,t:Date.now(),h:m.kind==='practice'?0:m.half,a:m.side,cx:sel.cx,cy:sel.cy,z:sel.z,gu,gv,r};
+  DB.shots.push(s);mark('s:'+s.id);m.used=s.t;
+  sel=null;pop=null;save();
+  paintRecord();updChip();flush();
+  if(r!=='m')toast(`${shotText(s)}`,1200);
+}
+function removeShot(id){
+  DB.shots=DB.shots.filter(s=>s.id!==id);
+  const k='s:'+id,p=DB.pending[k];
+  if(p&&!p.tried)delete DB.pending[k];   /* 一度も送っていなければ、送る必要もない */
+  else mark(k,true);
+}
+function undo(){
+  const all=shotsOf(cur.id),s=all[all.length-1];
+  if(!s)return;
+  removeShot(s.id);sel=null;pop=null;save();paintRecord();updChip();flush();
+  toast(`取り消し：${s.a==='us'?'自チーム':'相手'} ${shotText(s)}`);
+}
+function flashOut(x,y){
+  const ty=y<64?y+34:y-22,tx=Math.max(54,Math.min(346,x));
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+  g.style.pointerEvents='none';
+  g.innerHTML=`<rect x="14" y="26" width="372" height="262" style="fill:none;stroke:var(--m);stroke-width:10"/>
+    <rect x="${tx-38}" y="${ty-20}" width="76" height="30" rx="15" style="fill:var(--m);stroke:#fff;stroke-width:2"/><text x="${tx}" y="${ty+1}" text-anchor="middle" style="fill:#fff;font-size:17px;font-weight:700">枠外</text>`;
+  $('#goal').appendChild(g);setTimeout(()=>g.remove(),1100);
+}
+
+/* ================= 結果の画面 ================= */
+function stat(list){
+  const o={n:0,g:0,s:0,m:0};
+  list.forEach(x=>{o.n++;o[x.r]++;});
+  return o;
+}
+/* 攻撃：決定率＝得点÷全シュート／キーパー：セーブ率＝セーブ÷（得点＋セーブ） */
+const rateOf=(st,gk)=>gk?{hit:st.s,den:st.g+st.s}:{hit:st.g,den:st.n};
+
+/* 9マスの率と本数＋打った点＋枠のまわりの枠外 */
+function heatSVG(list,gk){
+  let s=baseSVG('netHeat',{noGrid:true}),text='';
+  const cells=Array.from({length:9},()=>({g:0,s:0}));
+  list.filter(d=>d.r!=='m').forEach(d=>cells[Math.min(2,Math.floor(d.gv*3))*3+Math.min(2,Math.floor(d.gu*3))][d.r]++);
+  cells.forEach((z,i)=>{
+    const x=GX+(i%3)*GW/3,y=GY+Math.floor(i/3)*GH/3,w=GW/3,h=GH/3,n=z.g+z.s,hit=gk?z.s:z.g;
+    if(n)s+=`<rect x="${x+2}" y="${y+2}" width="${w-4}" height="${h-4}" rx="6" style="fill:${gk?'var(--gk)':'var(--g)'};opacity:${(.2+.65*hit/n).toFixed(2)}"/>`;
+    s+=`<rect x="${x+2}" y="${y+2}" width="${w-4}" height="${h-4}" rx="6" style="fill:none;stroke:var(--net);stroke-width:1;opacity:.5"/>`;
+    s+=`<text x="${x+7}" y="${y+14}" style="fill:#fff;font-size:10px;opacity:.7">${ZN[i]}</text>`;
+    const halo='paint-order:stroke;stroke:rgba(10,20,40,.7);stroke-width:4px;stroke-linejoin:round';
+    text+=n?`<text x="${x+w/2}" y="${y+h/2+4}" text-anchor="middle" style="fill:#fff;font-size:24px;font-weight:900;${halo}">${pct(hit,n)}%</text><text x="${x+w/2}" y="${y+h/2+24}" text-anchor="middle" style="fill:#fff;font-size:14px;font-weight:700;${halo}">${hit}/${n}本</text>`
+      :`<text x="${x+w/2}" y="${y+h/2+6}" text-anchor="middle" style="fill:#fff;font-size:18px;opacity:.45">—</text>`;
+  });
+  s+=frameSVG();
+  const miss={左:0,上:0,右:0,下:0};
+  let dots='';
+  list.forEach(d=>{
+    const[x,y]=clampV(GX+d.gu*GW,GY+d.gv*GH);
+    dots+=markSVG(d.r,x,y,4.5);
+    if(d.r==='m')miss[d.gu<0?'左':d.gu>1?'右':d.gv>1?'下':'上']++;
+  });
+  s+=text+`<g style="opacity:.9">${dots}</g>`;
+  const tag=(x,y,t,n)=>`<g><rect x="${x-24}" y="${y-13}" width="48" height="19" rx="9.5" style="fill:var(--m)"/><text x="${x}" y="${y+1}" text-anchor="middle" style="fill:#fff;font-size:12px;font-weight:900">${t} ${n}</text></g>`;
+  s+=tag(44,18,'左',miss.左)+tag(200,18,'上',miss.上)+tag(356,18,'右',miss.右);
+  if(miss.下)s+=tag(200,294,'下',miss.下);
+  return`<svg viewBox="0 0 400 300" role="img" aria-label="コース別の${gk?'セーブ率':'決定率'}と、打った点">${s}</svg>`;
+}
+/* コートの位置ごとの本数と率 */
+const CARD={LW:[1.95,1.7],RW:[18.05,1.7],LB:[4.2,6.9],RB:[15.8,6.9],P7:[10,3],PV:[10,8],LSL:[3.5,11.3],LSC:[10,11.3],LSR:[16.5,11.3]};
+function courtStatSVG(list,gk,picked){
+  let s=courtBaseSVG();
+  s+=`<circle cx="${px(10)}" cy="${py(7)}" r="8" style="fill:var(--hi)"/>`;
+  Object.keys(CARD).forEach(z=>{
+    const [x,y]=CARD[z],st=stat(list.filter(d=>d.z===z)),{hit,den}=rateOf(st,gk),w=128,h=76,X=px(x)-w/2,Y=py(y)-h/2;
+    const on=picked===z;
+    s+=`<g data-z="${z}" style="cursor:pointer;opacity:${picked&&!on?.45:1}">`;
+    s+=`<rect x="${X}" y="${Y}" width="${w}" height="${h}" rx="12" style="fill:#0B1B33"/>`;
+    if(den)s+=`<rect x="${X}" y="${Y}" width="${w}" height="${h}" rx="12" style="fill:${gk?'var(--gk)':'var(--g)'};opacity:${(.15+.85*hit/den).toFixed(2)}"/>`;
+    s+=`<rect x="${X}" y="${Y}" width="${w}" height="${h}" rx="12" style="fill:none;stroke:${on?'var(--hi)':'#fff'};stroke-width:${on?6:1.5}"/>`;
+    s+=`<g text-anchor="middle" style="fill:#fff;font-weight:700">`;
+    s+=`<text x="${px(x)}" y="${Y+18}" style="font-size:15px">${z==='P7'?'7mスロー':PN[z]}</text>`;
+    s+=`<text x="${px(x)}" y="${Y+48}" style="font-size:29px;font-weight:900">${pctS(hit,den)}</text>`;
+    s+=`<text x="${px(x)}" y="${Y+68}" style="font-size:14px">${st.n?`${hit}/${den}本${gk&&st.m?`・外${st.m}`:''}`:'0本'}</text>`;
+    s+='</g></g>';
+  });
+  return`<svg id="courtStat" viewBox="0 0 620 430" role="img" aria-label="打った位置ごとの本数と${gk?'セーブ率':'決定率'}。タップでその位置だけを表示">${s}</svg>`;
+}
+function renderResults(){
+  const c=cur,m=c.id?M(c.id):null;
+  if(c.id&&!m)return go('history');
+  if(!c.scope)c.scope=m?'match':'all';
+  if(!c.side)c.side=(m&&m.mode==='gk'&&c.scope==='match')?'them':'us';
+  if(c.half===undefined)c.half=0;
+  const sameOpp=m&&m.opp?DB.matches.filter(x=>x.opp===m.opp):[];
+  const matches=c.scope==='match'?[m]:c.scope==='opp'?sameOpp:DB.matches;
+  const ids=new Set(matches.map(x=>x.id));
+  const base=DB.shots.filter(s=>ids.has(s.m)&&s.a===c.side&&(!c.half||s.h===c.half));
+  const list=c.pos?base.filter(s=>s.z===c.pos):base;
+  const gk=c.side==='them',st=stat(list),{hit,den}=rateOf(st,gk);
+  let title;
+  if(c.scope==='match'){const sc=score(shotsOf(m.id));
+    title=(m.mode==='gk'?`${esc(oppName(m))}戦　GK記録　失点 ${sc.them}`:`${esc(teamName(m))} ${sc.us} － ${sc.them} ${esc(oppName(m))}`)
+      +`<small>${dlw(m.date)}${m.cup?'　'+esc(m.cup):''}${m.kind==='practice'?'　練習試合':''}</small>`;}
+  else title=`${c.scope==='opp'?esc(m.opp)+'との試合':'全試合まとめ'}<small>${matches.length}試合の合計</small>`;
+  const seg=(attr,cur_,items)=>`<div class="seg" role="group">${items.map(([v,t])=>`<button data-${attr}="${v}" aria-pressed="${String(cur_)===String(v)}">${t}</button>`).join('')}</div>`;
+  const back=c.back==='record'?(m.half===1&&m.kind!=='practice'?'前半の記録に戻る':'記録に戻る'):c.back==='history'||c.scope==='all'?'一覧に戻る':'はじめに戻る';
+  $('#app').innerHTML=`<div class="screen results${gk?' them':''}">
+    <div class="bar">
+      <button class="btn" id="backBtn">‹ ${back}</button>
+      <div class="title">${title}</div><span class="sp"></span>
+      ${c.back==='record'&&m.half===1&&m.kind!=='practice'?'<button class="btn pri" id="secondBtn">後半を始める</button>':''}
+      ${c.back!=='record'&&m?'<button class="btn" id="editBtn">記録を直す</button><button class="btn warn" id="delBtn">削除</button>':''}
+      ${chipHTML()}
+    </div>
+    <div class="filters">
+      ${m&&m.mode==='gk'&&c.scope==='match'?'':seg('side',c.side,[['us','自チームの攻撃'],['them','相手の攻撃（キーパー）']])}
+      ${m&&m.kind==='practice'&&c.scope==='match'?'':seg('half',c.half,[[1,'前半'],[2,'後半'],[0,'全部']])}
+      ${m&&c.back!=='record'?seg('scope',c.scope,[['match','この試合'],...(sameOpp.length>1?[['opp','同じ相手']]:[]),['all','全試合']]):''}
+    </div>
+    <div class="tiles">
+      <div><small>本数</small><b>${st.n}</b></div><div class="tg"><small>${gk?'失点':'得点'}</small><b>${st.g}</b></div>
+      <div class="ts"><small>セーブ</small><b>${st.s}</b></div><div><small>枠外</small><b>${st.m}</b></div>
+      <div class="rate"><small>${gk?'セーブ率':'決定率'}　${hit}/${den}</small><b>${pctS(hit,den)}</b></div>
+    </div>
+    <div class="boards">
+      <section class="board">
+        <div class="step">打った位置${c.pos?'<button class="btn" id="allPos">全部の位置に戻す</button>':'<em>タップすると、その位置だけのゴール図</em>'}</div>
+        <div class="wrap"><div class="stage court">${courtStatSVG(base,gk,c.pos)}</div></div>
+      </section>
+      <section class="board">
+        <div class="step">${c.pos?esc(PN[c.pos])+'から打ったシュート':'ゴールのコース'}<em>数字は${gk?'セーブ':'得点'}／枠内の本数</em></div>
+        <div class="wrap"><div class="stage goal" style="aspect-ratio:4/3;width:min(100cqw,calc(100cqh * 4 / 3))">${heatSVG(list,gk)}</div></div>
+        <div class="legend"><span><i style="background:var(--g)"></i>得点</span><span><i style="background:var(--s)"></i>セーブ（×）</span><span><i style="background:var(--m)"></i>枠外</span></div>
+      </section>
+    </div>
+  </div>`;
+  const again=o=>{Object.assign(cur,o);renderResults();updChip();};
+  $('#backBtn').onclick=()=>{
+    if(c.back==='record')openRecord(m.id);
+    else if(c.back==='history'||c.scope==='all')go('history');
+    else go('home');
+  };
+  if($('#secondBtn'))$('#secondBtn').onclick=()=>{m.half=2;save();openRecord(m.id);toast('後半の記録にしました');};
+  if($('#editBtn'))$('#editBtn').onclick=()=>openRecord(m.id);
+  if($('#delBtn'))$('#delBtn').onclick=()=>confirmBox('この試合を削除しますか？',
+    `${dlw(m.date)} ${oppName(m)}戦の記録 ${shotsOf(m.id).length}本を、このiPadとスプレッドシートから消します。元に戻せません。`,'削除する',()=>deleteMatch(m.id),true);
+  $$('[data-side]').forEach(b=>b.onclick=()=>again({side:b.dataset.side,pos:null}));
+  $$('[data-half]').forEach(b=>b.onclick=()=>again({half:+b.dataset.half}));
+  $$('[data-scope]').forEach(b=>b.onclick=()=>again({scope:b.dataset.scope}));
+  if($('#allPos'))$('#allPos').onclick=()=>again({pos:null});
+  $('#courtStat').addEventListener('click',e=>{
+    const card=e.target.closest('[data-z]');
+    let z;
+    if(card)z=card.dataset.z;
+    else{const p=svgPoint($('#courtStat'),e),x=(p.x-CX0)/CM,y=(p.y-CY0)/CM;if(x<0||x>CW||y<0||y>CD)return;z=posOf(x,y);}
+    again({pos:c.pos===z?null:z});
+  });
+}
+function deleteMatch(id){
+  const key='m:'+id,p=DB.pending[key],everSent=!p||p.tried||shotsOf(id).some(s=>!DB.pending['s:'+s.id]||DB.pending['s:'+s.id].tried);
+  shotsOf(id).forEach(s=>delete DB.pending['s:'+s.id]);
+  DB.shots=DB.shots.filter(s=>s.m!==id);
+  DB.matches=DB.matches.filter(m=>m.id!==id);
+  /* 送り先で試合を消すと、その試合のシュートもまとめて消える */
+  if(everSent)mark(key,true);else delete DB.pending[key];
+  save();flush();
+  go(DB.matches.length?'history':'home');toast('削除しました');
+}
+
+/* ---------- これまでの試合 ---------- */
+function renderHistory(){
+  const list=DB.matches.slice().sort(byNew);
+  $('#app').innerHTML=`<div class="screen">
+    <div class="bar"><button class="btn" id="homeBtn">‹ はじめ</button><div class="title">これまでの試合</div><span class="sp"></span>
+      <button class="btn pri" id="allBtn"${list.length?'':' disabled'}>全試合まとめ</button>${chipHTML()}</div>
+    <div class="list">${list.map(m=>{const sc=score(shotsOf(m.id));
+      return`<button class="item" data-id="${m.id}"><span class="d">${m.date.slice(0,4)}<br>${dlw(m.date)}</span>
+        <span class="o">${esc(oppName(m))}<small>${esc(m.cup||'')}${kindTag(m)?'　'+kindTag(m):''}${m.ended?'':'　（記録中）'}</small></span><b>${m.mode==='gk'?'失点 '+sc.them:sc.us+' － '+sc.them}</b></button>`;}).join('')
+      ||'<p class="note">まだ試合の記録がありません。</p>'}</div>
+  </div>`;
+  $('#homeBtn').onclick=()=>go('home');
+  $('#allBtn').onclick=()=>go('results',{scope:'all'});
+  $$('.item').forEach(b=>b.onclick=()=>go('results',{id:b.dataset.id,back:'history'}));
+}
+
+/* ================= 重ねて出す画面・お知らせ ================= */
+function modal(html){
+  $('#modalRoot').innerHTML=`<div class="ov">${html}</div>`;
+  $$('#modalRoot [data-close]').forEach(b=>b.onclick=closeModal);
+}
+function closeModal(){$('#modalRoot').innerHTML='';}
+function confirmBox(title,body,ok,fn,warn){
+  modal(`<div class="sheet" role="alertdialog"><h2>${esc(title)}</h2><p class="note" style="font-size:15px">${esc(body)}</p>
+    <div class="acts"><button class="btn" data-close>やめる</button><button class="btn ${warn?'warn':'pri'}" id="cOk">${esc(ok)}</button></div></div>`);
+  $('#cOk').onclick=()=>{closeModal();fn();};
+}
+let toastTimer;
+function toast(msg,ms){
+  const r=$('#toastRoot');r.innerHTML=`<div class="toast" role="status">${esc(msg)}</div>`;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>r.innerHTML='',ms||2000);
+}
+
+/* ================= はじめ ================= */
+/* 試合中に画面が消えないように（使えない環境では何もしない） */
+async function wake(){try{if(navigator.wakeLock&&document.visibilityState==='visible')await navigator.wakeLock.request('screen');}catch(e){}}
+document.addEventListener('visibilitychange',()=>{wake();if(document.visibilityState==='visible')flush();});
+document.addEventListener('click',wake,{once:true});
+window.addEventListener('resize',()=>{if(cur.screen==='record'&&pop)paintPop();});
+
+/* 前のバージョンの「ロング・ステップ（3つに分ける前）」の記録を、位置から入れ直す */
+{let n=0;DB.shots.forEach(s=>{if(s.z==='LS'){s.z=posOf(s.cx*CW,s.cy*CD);mark('s:'+s.id);n++;}});if(n)save();}
+go('home');
+flush();
+
+/* 通信がなくても開けるように、アプリ一式を端末に保存する */
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  navigator.serviceWorker.ready.then(()=>{offlineReady=true;const n=$('#offNote');if(n)n.textContent='✔ 通信がなくても開けて、記録できます。';});
+}
+})();
+</script>
+</body>
+</html>
